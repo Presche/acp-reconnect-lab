@@ -1,0 +1,24 @@
+{"connection":"before","from":"client","message":{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"fixture-editor","version":"0.1.0"},"capabilities":{}}}}
+{"connection":"before","from":"agent","message":{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"fixture-agent","version":"0.1.0"},"capabilities":{"session":{}}}}}
+{"connection":"before","from":"client","message":{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/workspace/example","mcpServers":[]}}}
+{"connection":"before","from":"agent","message":{"jsonrpc":"2.0","id":1,"result":{"sessionId":"root"}}}
+{"connection":"before","from":"client","message":{"jsonrpc":"2.0","id":2,"method":"session/prompt","params":{"sessionId":"root","idempotencyKey":"first-submission","prompt":[{"type":"text","text":"Summarize the sample changelog."}]}}}
+{"connection":"before","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"root","update":{"sessionUpdate":"user_message","messageId":"user-message-1","content":[{"type":"text","text":"Summarize the sample changelog."}]}}}}
+{"connection":"before","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"root","update":{"sessionUpdate":"state_update","state":"running","background":[]}}}}
+{"connection":"before","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"root","update":{"sessionUpdate":"subagent_update","sessionId":"child","title":"Read sample"}}}}
+{"connection":"before","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"child","update":{"sessionUpdate":"agent_message","messageId":"child-message-1","content":[{"type":"text","text":"The changelog contains two changes."}]}}}}
+{"connection":"before","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"root","update":{"sessionUpdate":"state_update","state":"idle","stopReason":"end_turn","background":[]}}}}
+{"connection":"before","event":"disconnect"}
+{"connection":"after","from":"client","message":{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"fixture-editor","version":"0.1.0"},"capabilities":{}}}}
+{"connection":"after","from":"agent","message":{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"fixture-agent","version":"0.1.0"},"capabilities":{"session":{}}}}}
+{"connection":"after","from":"client","message":{"jsonrpc":"2.0","id":1,"method":"session/resume","params":{"cwd":"/workspace/example","mcpServers":[],"sessionId":"root","replayFrom":{"type":"start"}}}}
+{"connection":"after","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"root","update":{"sessionUpdate":"user_message","messageId":"user-message-1","content":[{"type":"text","text":"Summarize the sample changelog."}]}}}}
+{"connection":"after","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"root","update":{"sessionUpdate":"subagent_update","sessionId":"child","title":"Read sample"}}}}
+{"connection":"after","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"child","update":{"sessionUpdate":"agent_message","messageId":"child-message-1","content":[{"type":"text","text":"The changelog contains two changes."}]}}}}
+{"connection":"after","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"root","update":{"sessionUpdate":"replay_complete"}}}}
+{"connection":"after","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"child","update":{"sessionUpdate":"replay_complete"}}}}
+{"connection":"after","from":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"root","update":{"sessionUpdate":"state_update","state":"idle","background":[]}}}}
+{"connection":"after","from":"agent","message":{"jsonrpc":"2.0","id":1,"result":{}}}
+{"connection":"after","from":"client","message":{"jsonrpc":"2.0","id":2,"method":"session/prompt","params":{"sessionId":"root","idempotencyKey":"first-submission","prompt":[{"type":"text","text":"Summarize the sample changelog."}]}}}
+{"connection":"after","from":"agent","message":{"jsonrpc":"2.0","id":2,"result":{"messageId":"user-message-1"}}}
+{"connection":"after","event":"disconnect"}
