@@ -8,6 +8,7 @@ function newConnection() {
     disconnected: false,
     pending: { client: new Map(), agent: new Map() },
     activeSessions: new Map(),
+    announcedChildren: new Set(),
     resumes: new Map(),
     completedReplay: new Map(),
   };
@@ -31,6 +32,20 @@ function activate(connection, sessionId) {
   }
 }
 
+function checkUnannouncedUpdate(connection, sessionId, report) {
+  if (connection.resumes.size !== 1 || connection.activeSessions.has(sessionId)
+      || connection.announcedChildren.has(sessionId)) return false;
+  // A pending new session or fork can legitimately send updates before its response identifies it.
+  for (const request of connection.pending.client.values()) {
+    if (request.method === 'session/new' || request.method === 'session/fork') return false;
+  }
+  const [resume] = connection.resumes.values();
+  if (!resume.wantsReplay) return false;
+  report('UNANNOUNCED_SESSION_UPDATE', 'The session sent an update before it was announced on this connection.', sessionId);
+  resume.invalid = true;
+  return true;
+}
+
 function onUpdate(connection, message, report) {
   const { sessionId, update } = message.params ?? {};
   if (!isText(sessionId) || !isObject(update) || !isText(update.sessionUpdate)) {
@@ -39,9 +54,11 @@ function onUpdate(connection, message, report) {
   }
 
   const scope = getScope(connection, sessionId);
+  if (!scope && checkUnannouncedUpdate(connection, sessionId, report)) return;
   if (update.sessionUpdate === 'replay_complete') {
     if (!scope?.wantsReplay) {
       report('UNEXPECTED_MARKER', 'The session has no pending resume with a replay cursor.', sessionId);
+      if (scope) scope.invalid = true;
     } else if (scope.markers.has(sessionId)) {
       report('DUPLICATE_MARKER', 'The session already sent its replay_complete marker.', sessionId);
       scope.invalid = true;
@@ -51,23 +68,22 @@ function onUpdate(connection, message, report) {
     return;
   }
 
+  if (update.sessionUpdate === 'subagent_update' && isText(update.sessionId)) {
+    connection.announcedChildren.add(update.sessionId);
+    if (scope?.wantsReplay) scope.members.add(update.sessionId);
+  }
   if (!scope) return;
   const replaying = scope.wantsReplay && !scope.markers.has(sessionId);
 
-  if (update.sessionUpdate === 'subagent_update' && scope.wantsReplay && isText(update.sessionId)) {
-    scope.members.add(update.sessionId);
-  }
-
-  if (scope.sessionId !== sessionId) return;
   if (update.sessionUpdate === 'state_update') {
-    if (replaying && !connection.activeSessions.has(sessionId)) {
-      report('STATE_BEFORE_MARKER', 'A fresh connection includes a state update before the replay marker.', sessionId);
+    if (replaying && !connection.activeSessions.has(scope.sessionId)) {
+      report('STATE_BEFORE_MARKER', 'The inactive session reported current state before its replay marker.', sessionId);
       scope.invalid = true;
-    } else if (!replaying && isText(update.state)) {
+    } else if (scope.sessionId === sessionId && !replaying && isText(update.state)) {
       scope.currentState = true;
     }
   }
-  if (replaying && ['user_message', 'user_message_chunk'].includes(update.sessionUpdate)
+  if (scope.sessionId === sessionId && replaying && ['user_message', 'user_message_chunk'].includes(update.sessionUpdate)
       && isText(update.messageId)) {
     scope.userMessages.add(update.messageId);
   }
@@ -145,7 +161,7 @@ function onResponse(connection, entry, outcomes, report) {
 
   const ok = Object.hasOwn(message, 'result');
   if (request.method === 'initialize' && ok) connection.version = message.result?.protocolVersion;
-  if (request.method === 'session/new' && ok && isText(message.result?.sessionId)) {
+  if ((request.method === 'session/new' || request.method === 'session/fork') && ok && isText(message.result?.sessionId)) {
     activate(connection, message.result.sessionId);
   }
   if (request.method === 'session/close' && ok) {

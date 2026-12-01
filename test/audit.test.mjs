@@ -90,6 +90,43 @@ test('requires a marker even for an announced grandchild with no retained messag
   ]);
 });
 
+test('flags an update for a child that has not been announced on the new connection', async () => {
+  const rows = parse('healthy');
+  const childUpdate = rows.splice(rows.findIndex(row => after(row) && row.message?.params?.sessionId === 'child'), 1)[0];
+  const announcement = rows.findIndex(row => after(row) && update(row) === 'subagent_update');
+  rows.splice(announcement, 0, childUpdate);
+  const result = await report(rows);
+  assert.deepEqual(codes(result), ['UNANNOUNCED_SESSION_UPDATE']);
+  assert.equal(result.resumes[0].resumeStatus, 'invalid');
+});
+
+test('allows an early update while an overlapping new session request is pending', async () => {
+  const rows = parse('healthy');
+  const unrelatedRequest = structuredClone(rows.find(row => row.message?.method === 'session/new'));
+  unrelatedRequest.connection = 'after';
+  unrelatedRequest.message.id = 99;
+  const childUpdate = structuredClone(rows.find(row => after(row) && row.message?.params?.sessionId === 'child'));
+  childUpdate.message.params.sessionId = 'newly-created';
+  const anchor = rows.findIndex(row => after(row) && update(row) === 'subagent_update');
+  rows.splice(anchor, 0, unrelatedRequest, childUpdate, {
+    connection: 'after', from: 'agent', message: { jsonrpc: '2.0', id: 99, result: { sessionId: 'newly-created' } },
+  });
+  assert.deepEqual(codes(await report(rows)), []);
+});
+
+test('uses the child marker to determine when its live state may arrive', async () => {
+  const rows = parse('healthy');
+  const rootState = rows.find(row => after(row) && update(row) === 'state_update');
+  const childState = structuredClone(rootState);
+  childState.message.params.sessionId = 'child';
+  const anchor = rows.findIndex(row => marker(row, 'child'));
+  rows.splice(anchor + 1, 0, childState);
+  assert.deepEqual(codes(await report(rows)), []);
+  rows.splice(anchor + 1, 1);
+  rows.splice(anchor, 0, childState);
+  assert.deepEqual(codes(await report(rows)), ['STATE_BEFORE_MARKER']);
+});
+
 test('accepts a resume without replay and flags a marker in that path', async () => {
   const original = parse('healthy');
   const rows = original.filter(row => !after(row) || !update(row) || update(row) === 'state_update');
